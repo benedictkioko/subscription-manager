@@ -41,7 +41,7 @@ app.post('/subscriptions/:id/pause', (req, res) => {
     res.json(subscriptions);
 });
 
-app.post ('subscriptions/:id/resume', (req, res) => {
+app.post('/subscriptions/:id/resume', (req, res) => {
     const id = parseInt(req.params.id);
     const subscription = subscriptions.find(sub => sub.id === id);
 
@@ -51,7 +51,7 @@ app.post ('subscriptions/:id/resume', (req, res) => {
 
     subscription.status = 'active';
     res.json(subscriptions);
-})
+});
 
 app.get('/subscriptions/due/:day', (req, res) => {
     const day = parseInt(req.params.day);

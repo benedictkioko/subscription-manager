@@ -2,10 +2,18 @@
 <html>
     <body>
         <h3>Subscription Manager</h3>
+        
+        <div id="summary" style="padding: 10px; background: #f0f0f0; margin-bottom: 20px;">
+            <h4>Summary</h4>
+            <p><strong>Total Monthly Spend (Active):</strong> $<span id="totalSpend">0.00</span></p>
+            <p><strong>Active Subscriptions:</strong> <span id="activeCount">0</span></p>
+        </div>
+        
+        <h4>Add New Subscription</h4>
         <div id="app">
             <input id="subscriptionName" placeholder="Subscription Name" />
-            <input id="subscriptionCost" placeholder="Subscription Cost" />
-            <input id="subscriptionBillingDay" placeholder="Billing Day (1-28)" />
+            <input type="number" id="subscriptionCost" placeholder="Monthly Cost" step="0.01" />
+            <input type="number" id="subscriptionBillingDay" placeholder="Billing Day (1-28)" min="1" max="28" />
             <button id="addSubscriptionBtn" onclick="addSubscription()">Add Subscription</button>
         </div>
 
@@ -17,9 +25,39 @@
                 const response = await fetch('/subscriptions');
                 const subscriptions = await response.json();
                 const subscriptionsDiv = document.getElementById('subscriptions');
-                subscriptionsDiv.innerHTML = '<ul>' + 
-                    subscriptions.map(s => `<li>${s.name} - $${s.monthlyCost} billed on day ${s.billingDay}</li>`).join('') +
-                    '</ul>';
+                
+                if(subscriptions.length === 0) {
+                    subscriptionsDiv.innerHTML = '<p>No subscriptions yet. Add one above!</p>';
+                } else {
+                    subscriptionsDiv.innerHTML = subscriptions.map(s => {
+                        const statusBadge = s.status === 'active' 
+                            ? '<span style="color: green; font-weight: bold;">[ACTIVE]</span>' 
+                            : '<span style="color: gray; font-weight: bold;">[PAUSED]</span>';
+                        
+                        const actionButton = s.status === 'active'
+                            ? `<button onclick="pauseSubscription(${s.id})">Pause</button>`
+                            : `<button onclick="resumeSubscription(${s.id})">Resume</button>`;
+                        
+                        return `
+                            <div style="padding: 10px; margin: 10px 0; border: 1px solid #ddd;">
+                                <strong>${s.name}</strong> ${statusBadge}<br>
+                                Monthly Cost: $${s.monthlyCost.toFixed(2)}<br>
+                                Billing Day: ${s.billingDay} of each month<br>
+                                ${actionButton}
+                                <button onclick="deleteSubscription(${s.id})" style="color: red;">Delete</button>
+                            </div>
+                        `;
+                    }).join('');
+                }
+                
+                await loadSummary();
+            }
+            
+            async function loadSummary() {
+                const response = await fetch('/summary');
+                const summary = await response.json();
+                document.getElementById('totalSpend').textContent = summary.totalMonthlyCost.toFixed(2);
+                document.getElementById('activeCount').textContent = summary.activeSubscriptions;
             }
 
             async function addSubscription() {
@@ -27,15 +65,48 @@
                 const monthlyCost = parseFloat(document.getElementById('subscriptionCost').value);
                 const billingDay = parseInt(document.getElementById('subscriptionBillingDay').value, 10);
                 
-                await fetch('/subscriptions', {
-                    method: 'POST',
-                    headers: {
-                        'Content-Type': 'application/json'
-                    },
-                    body: JSON.stringify({ name, monthlyCost, billingDay })
-                });
+                if(!name || !monthlyCost || !billingDay) {
+                    alert('Please fill in all fields');
+                    return;
+                }
                 
-                loadSubscriptions();
+                try {
+                    const response = await fetch('/subscriptions', {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json'
+                        },
+                        body: JSON.stringify({ name, monthlyCost, billingDay })
+                    });
+                    
+                    if(response.ok) {
+                        document.getElementById('subscriptionName').value = '';
+                        document.getElementById('subscriptionCost').value = '';
+                        document.getElementById('subscriptionBillingDay').value = '';
+                        await loadSubscriptions();
+                    } else {
+                        alert('Error adding subscription');
+                    }
+                } catch (error) {
+                    alert('Error: ' + error.message);
+                }
+            }
+            
+            async function pauseSubscription(id) {
+                await fetch(`/subscriptions/${id}/pause`, { method: 'POST' });
+                await loadSubscriptions();
+            }
+            
+            async function resumeSubscription(id) {
+                await fetch(`/subscriptions/${id}/resume`, { method: 'POST' });
+                await loadSubscriptions();
+            }
+            
+            async function deleteSubscription(id) {
+                if(confirm('Are you sure you want to delete this subscription?')) {
+                    await fetch(`/subscriptions/${id}`, { method: 'DELETE' });
+                    await loadSubscriptions();
+                }
             }
 
             loadSubscriptions();
