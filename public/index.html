@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html>
+    <body>
+        <h3>Subscription Manager</h3>
+        <div id="app">
+            <input id="subscriptionName" placeholder="Subscription Name" />
+            <input id="subscriptionCost" placeholder="Subscription Cost" />
+            <input id="subscriptionBillingDay" placeholder="Billing Day (1-28)" />
+            <button id="addSubscriptionBtn" onclick="addSubscription()">Add Subscription</button>
+        </div>
+
+        <h4>Current Subscriptions</h4>
+        <div id="subscriptions"></div>
+
+        <script>
+            async function loadSubscriptions() {
+                const response = await fetch('/subscriptions');
+                const subscriptions = await response.json();
+                const subscriptionsDiv = document.getElementById('subscriptions');
+                subscriptionsDiv.innerHTML = '<ul>' + 
+                    subscriptions.map(s => `<li>${s.name} - $${s.monthlyCost} billed on day ${s.billingDay}</li>`).join('') +
+                    '</ul>';
+            }
+
+            async function addSubscription() {
+                const name = document.getElementById('subscriptionName').value;
+                const monthlyCost = parseFloat(document.getElementById('subscriptionCost').value);
+                const billingDay = parseInt(document.getElementById('subscriptionBillingDay').value, 10);
+                
+                await fetch('/subscriptions', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({ name, monthlyCost, billingDay })
+                });
+                
+                loadSubscriptions();
+            }
+
+            loadSubscriptions();
+        </script>
+    </body>
+</html>
